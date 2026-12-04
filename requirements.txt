@@ -1,0 +1,3 @@
+# This project intentionally uses ONLY the Python 3 standard library
+# (urllib, json, hashlib) so it runs anywhere Python 3.10+ is installed.
+# There are no third-party dependencies to install.

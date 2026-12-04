@@ -1,0 +1,14 @@
+# Secrets — NEVER commit
+.env
+
+# Local data cache (API response snapshots)
+.cache/
+
+# Generated reports (samples/ are committed on purpose)
+reports/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
