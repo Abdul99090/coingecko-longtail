@@ -34,6 +34,29 @@ Without a key, the agent still produces a memo from public market data plus
 Solana RPC checks, and clearly marks the CoinGecko on-chain sections as
 unavailable.
 
+### Monitor mode (watchlist)
+
+The agent also works unattended. Each monitor run snapshots every watched
+token and compares it with the previous snapshot; a brief is written to
+`reports/` **only when something material changed** — price move ≥10%,
+top-pool liquidity drain ≥20%, top-10 holder share jump ≥5pp, a mint/freeze
+authority change, or a risk-score drop ≥10 points. Quiet runs write nothing,
+so it is safe to schedule hourly:
+
+```bash
+cp watchlist.example.txt watchlist.txt   # one mint/ticker per line
+python -m src.monitor --watchlist watchlist.txt
+# cron example:  17 * * * *  cd /path/to/repo && python -m src.monitor --watchlist watchlist.txt
+```
+
+Offline tests for the alert rules: `python -m unittest discover -s tests -v`
+
+## Screenshots
+
+![Due-diligence memo for BONK](docs/screenshot-memo.png)
+
+![Monitor brief for a two-token watchlist](docs/screenshot-monitor.png)
+
 ## What the agent checks
 
 | Component | Question it answers | Primary source |
@@ -98,13 +121,13 @@ src/
   scoring.py    transparent rule-based risk scores
   memo.py       Markdown memo renderer (with CoinGecko attribution)
   cli.py        python -m src.cli <mint-or-ticker>
+  monitor.py    python -m src.monitor --watchlist watchlist.txt
 samples/        example memos (JUP, BONK)
+tests/          offline unit tests (monitor alert rules)
 ```
 
 ## Roadmap
 
-- Watchlist **monitor mode**: periodic snapshots, brief only on material
-  change (price shock, liquidity drain, authority change).
 - Category peer comparison inside the memo.
 - More cross-checks: recent mint activity via `getSignaturesForAddress`.
 

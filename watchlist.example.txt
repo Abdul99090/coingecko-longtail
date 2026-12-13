@@ -1,0 +1,3 @@
+# One Solana mint address or ticker per line. Copy to watchlist.txt and edit.
+bonk
+JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN

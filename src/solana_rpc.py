@@ -11,7 +11,7 @@ Used to cross-check CoinGecko data directly on-chain:
 from __future__ import annotations
 
 from . import cache, config
-from .http_util import RateLimiter, request_json
+from .http_util import HttpError, RateLimiter, request_json
 
 TTL_SUPPLY = 600
 TTL_ACCOUNT = 900
@@ -24,10 +24,31 @@ class SolanaRpcError(Exception):
 
 class SolanaRPC:
     def __init__(self, url: str | None = None):
-        self.url = url or config.SOLANA_RPC_URL
+        # Configured URL first, then public fallbacks: a single blocked or
+        # rate-limited host must not blank the authority check.
+        self.urls = [url] if url else list(config.SOLANA_RPC_URLS)
+        self.url = self.urls[0]
         self._limiter = RateLimiter(0.4)
         self._heavy_limiter = RateLimiter(3.0)  # getTokenLargestAccounts
         self._id = 0
+        self._dead: set[str] = set()  # endpoints that already failed this run
+
+    def _post(self, payload: dict, limiter: RateLimiter):
+        last_exc: Exception | None = None
+        for url in self.urls:
+            if url in self._dead:
+                continue
+            try:
+                resp = request_json("POST", url, payload=payload,
+                                    limiter=limiter, max_retries=1)
+            except HttpError as exc:
+                last_exc = exc
+                self._dead.add(url)  # don't re-pay its timeout every call
+                continue
+            self.url = url  # stick with the endpoint that answered
+            return resp
+        raise last_exc if last_exc else SolanaRpcError(
+            "all Solana RPC endpoints unreachable this run")
 
     def _call(self, method: str, params: list, ttl: float, heavy: bool = False):
         cache_key = f"solrpc:{method}:{params}"
@@ -37,7 +58,7 @@ class SolanaRPC:
         self._id += 1
         payload = {"jsonrpc": "2.0", "id": self._id, "method": method, "params": params}
         limiter = self._heavy_limiter if heavy else self._limiter
-        resp = request_json("POST", self.url, payload=payload, limiter=limiter)
+        resp = self._post(payload, limiter)
         if "error" in resp:
             raise SolanaRpcError(f"{method}: {resp['error']}")
         result = resp.get("result")
@@ -45,8 +66,8 @@ class SolanaRPC:
         return result, fetched_at
 
     def get_health(self) -> str:
-        resp = request_json("POST", self.url, limiter=self._limiter, payload={
-            "jsonrpc": "2.0", "id": 1, "method": "getHealth", "params": []})
+        resp = self._post({"jsonrpc": "2.0", "id": 1,
+                           "method": "getHealth", "params": []}, self._limiter)
         return resp.get("result", "unknown")
 
     def get_token_supply(self, mint: str):

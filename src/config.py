@@ -49,3 +49,20 @@ def coingecko_api_key() -> str | None:
 PRO_BASE = get_setting("COINGECKO_PRO_BASE", "https://pro-api.coingecko.com/api/v3")
 PUBLIC_BASE = get_setting("COINGECKO_PUBLIC_BASE", "https://api.coingecko.com/api/v3")
 SOLANA_RPC_URL = get_setting("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com")
+
+# Public fallbacks, tried in order when the primary endpoint is unreachable
+# (some networks/proxies block individual RPC hosts). Override the whole
+# list with SOLANA_RPC_URLS="https://a,https://b".
+_DEFAULT_RPC_URLS = [
+    "https://api.mainnet-beta.solana.com",
+    "https://solana-rpc.publicnode.com",
+    "https://solana.drpc.org",
+    "https://rpc.ankr.com/solana",
+]
+SOLANA_RPC_URLS = [
+    u.strip() for u in get_setting(
+        "SOLANA_RPC_URLS", ",".join([SOLANA_RPC_URL] + _DEFAULT_RPC_URLS)
+    ).split(",") if u.strip()
+]
+# De-duplicate, keep order (configured URL stays first).
+SOLANA_RPC_URLS = list(dict.fromkeys(SOLANA_RPC_URLS))

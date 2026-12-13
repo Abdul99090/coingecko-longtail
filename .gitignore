@@ -12,3 +12,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# Monitor snapshots (local state)
+.monitor/
+watchlist.txt
